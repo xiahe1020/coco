@@ -1,0 +1,33 @@
+name: Build IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip
+        run: |
+          unzip -q PopupMaker.zip -d src
+          find src -maxdepth 3
+
+      - name: Show main.m
+        run: |
+          MAIN=$(find src -name "main.m" | head -n 1)
+          echo "MAIN=$MAIN"
+          nl -ba "$MAIN" | sed -n '368,392p'
+
+      - name: Setup Theos
+        uses: Randomblock1/theos-action@v1
+
+      - name: Build
+        run: |
+          find src -exec touch {} +
+          SH=$(find src -name "build.sh" | head -n 1)
+          cd "$(dirname "$SH")"
+          bash build.sh
