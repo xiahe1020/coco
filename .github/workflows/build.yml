@@ -1,0 +1,41 @@
+name: Build IPA
+
+on:
+  push:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Checkout
+        uses: actions/checkout@v4
+
+      - name: Unzip Package
+        run: |
+          unzip -q PopupMaker.zip -d src
+          echo "--- 解压后的目录 ---"
+          find src -maxdepth 4
+
+      - name: Setup Theos
+        uses: Randomblock1/theos-action@v1
+
+      - name: Build IPA
+        run: |
+          BUILD_SH=$(find src -type f -name "build.sh" | head -n 1)
+          if [ -z "$BUILD_SH" ]; then
+            echo "错误：没有找到 build.sh"
+            find src -maxdepth 5
+            exit 1
+          fi
+          echo "找到脚本: $BUILD_SH"
+          chmod +x "$BUILD_SH"
+          cd "$(dirname "$BUILD_SH")"
+          bash build.sh
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PopupMaker-ipa
+          path: "**/*.ipa"
+          if-no-files-found: error
