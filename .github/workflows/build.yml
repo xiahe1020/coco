@@ -16,18 +16,46 @@ jobs:
           unzip -q PopupMaker.zip -d src
           find src -maxdepth 3
 
-      - name: Show main.m
-        run: |
-          MAIN=$(find src -name "main.m" | head -n 1)
-          echo "MAIN=$MAIN"
-          nl -ba "$MAIN" | sed -n '368,392p'
-
       - name: Setup Theos
         uses: Randomblock1/theos-action@v1
 
-      - name: Build
+      - name: Patch & Build IPA
         run: |
+          # 1. 自动修复 main.m 第384行缺少的右方括号：}]; 改为 }]];
+          sed -i '384s/}];/}]];/' src/App/main.m
+          echo "=== 修复后的第372-385行 ==="
+          nl -ba src/App/main.m | sed -n '372,385p'
+
+          # 2. 修正文件时间戳，消除 Clock skew 警告
           find src -exec touch {} +
+
+          # 3. 执行构建脚本
           SH=$(find src -name "build.sh" | head -n 1)
+          echo "Found build.sh: $SH"
           cd "$(dirname "$SH")"
           bash build.sh
+
+      - name: Collect IPA
+        run: |
+          IPA=$(find src -name "*.ipa" | head -n 1)
+          if [ -n "$IPA" ]; then
+            cp "$IPA" PopupMaker.ipa
+          else
+            APP_DIR=$(find src -type d -name "PopupMaker.app" | head -n 1)
+            if [ -z "$APP_DIR" ]; then
+              echo "没有找到 .ipa 或 PopupMaker.app"
+              find src -maxdepth 5
+              exit 1
+            fi
+            mkdir -p Payload
+            cp -R "$APP_DIR" Payload/
+            zip -qr PopupMaker.ipa Payload
+          fi
+          ls -lh PopupMaker.ipa
+
+      - name: Upload IPA
+        uses: actions/upload-artifact@v4
+        with:
+          name: PopupMaker-ipa
+          path: PopupMaker.ipa
+          if-no-files-found: error
